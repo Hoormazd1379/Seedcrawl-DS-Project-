@@ -1,0 +1,143 @@
+type Weapon = 
+ variant {
+   axe;
+   bow;
+   dagger;
+   sword;
+ };
+type Status = 
+ variant {
+   lobby;
+   lost;
+   playing;
+   won;
+ };
+type Result = 
+ variant {
+   err: Error;
+   ok;
+ };
+type Reply = 
+ variant {
+   err: Error;
+   ok: Game;
+ };
+type Pos = 
+ record {
+   x: nat;
+   y: nat;
+ };
+type MonsterKind = 
+ variant {
+   goblin;
+   skeleton;
+   slime;
+ };
+type Monster = 
+ record {
+   hp: nat;
+   kind: MonsterKind;
+   pos: Pos;
+ };
+type ItemKind = 
+ variant {
+   gold;
+   potion;
+   rune;
+   shield;
+   weapon: Weapon;
+ };
+type Item = 
+ record {
+   kind: ItemKind;
+   pos: Pos;
+ };
+type Hero = 
+ record {
+   armor: nat;
+   gold: nat;
+   hp: nat;
+   name: text;
+   owner: principal;
+   pos: Pos;
+   weapon: Weapon;
+ };
+type Game = 
+ record {
+   actionsLeft: nat;
+   depth: nat;
+   fx: vec Fx;
+   height: nat;
+   heroes: vec Hero;
+   id: nat;
+   items: vec Item;
+   log: vec text;
+   monsters: vec Monster;
+   moves: nat;
+   seed: nat32;
+   stairs: Pos;
+   status: Status;
+   tiles: vec nat8;
+   turn: nat;
+   width: nat;
+ };
+type Fx = 
+ variant {
+   arrow: record {
+            from: Pos;
+            to: Pos;
+          };
+   blast: Pos;
+   damage: record {
+             amount: nat;
+             at: Pos;
+             blocked: nat;
+           };
+   heal: record {
+           amount: nat;
+           at: Pos;
+         };
+   lunge: record {
+            from: Pos;
+            to: Pos;
+          };
+ };
+type Error = 
+ variant {
+   alreadyJoined;
+   anonymous;
+   badName;
+   blocked;
+   full;
+   noBow;
+   notFound;
+   notHost;
+   notInLobby;
+   notInParty;
+   notPlaying;
+   notYourTurn;
+ };
+type Dir = 
+ variant {
+   down;
+   left;
+   right;
+   up;
+ };
+type Action = 
+ variant {
+   endTurn;
+   move: Dir;
+   shoot: Dir;
+ };
+service : {
+  act: (id: nat, action: Action) -> (Reply);
+  /// Close a room for good. It disappears for everyone; their next poll finds nothing.
+  closeGame: (id: nat) -> (Result);
+  /// Open a new dungeon. Without a seed, the IC's threshold randomness picks one,
+  /// so nobody (not even the host) can choose a favourable map.
+  createGame: (name: text, seed: opt nat32) -> (Reply);
+  getGame: (id: nat) -> (opt Game) query;
+  joinGame: (id: nat, name: text) -> (Reply);
+  startGame: (id: nat) -> (Reply);
+}

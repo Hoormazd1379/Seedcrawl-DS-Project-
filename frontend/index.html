@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Seedcrawl</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <section id="title" class="screen">
+      <h1 class="logo">SEED<span>CRAWL</span></h1>
+      <p class="tagline">A co-op dungeon grown from an on-chain seed</p>
+      <div id="cast" class="cast"></div>
+
+      <form id="lobby-form" class="card">
+        <label>Hero name <input id="name" maxlength="16" required autocomplete="off" /></label>
+        <div class="row">
+          <input id="seed" placeholder="seed (optional)" autocomplete="off" />
+          <button id="create" type="button">Forge dungeon</button>
+        </div>
+        <div class="divider"><span>or join friends</span></div>
+        <div class="row">
+          <input id="room" placeholder="room number" inputmode="numeric" autocomplete="off" />
+          <button id="join" type="button" class="secondary">Join party</button>
+        </div>
+        <p id="title-error" class="error"></p>
+      </form>
+      <p class="hint">Runs entirely on the Internet Computer. Open a second tab to play co-op with yourself.</p>
+    </section>
+
+    <section id="play" class="screen hidden">
+      <div class="board">
+        <canvas id="board"></canvas>
+        <div id="overlay" class="overlay hidden"></div>
+      </div>
+
+      <aside class="side">
+        <header class="room">
+          <div>
+            <div class="label">Room</div>
+            <div id="room-id" class="big"></div>
+          </div>
+          <div>
+            <div class="label">Floor</div>
+            <div id="depth" class="big"></div>
+          </div>
+          <div>
+            <div class="label">Seed</div>
+            <div id="seed-view" class="mono"></div>
+          </div>
+        </header>
+        <div class="room-actions">
+          <button id="invite" class="secondary small">Copy invite link</button>
+          <button id="room-exit" class="secondary small"></button>
+        </div>
+
+        <div id="status" class="status"></div>
+        <ul id="party" class="party"></ul>
+        <ol id="log" class="log"></ol>
+
+        <div class="pad">
+          <button data-dir="up">▲</button>
+          <button data-dir="left">◀</button>
+          <button data-end title="End your turn (Space)">End</button>
+          <button data-dir="right">▶</button>
+          <button data-dir="down">▼</button>
+          <button id="aim" class="secondary" title="Aim the bow (F)">Aim</button>
+        </div>
+        <p class="hint">Up to 3 steps per turn; attacking ends it<br />Arrows / WASD: move or attack · Space: end turn<br />Shift+arrow or F, arrow: shoot (bow)</p>
+      </aside>
+    </section>
+
+    <div id="toast" class="toast"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.read.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          f=.icp/data/mappings/ic.ids.json
+          if [ -f "$f" ]; then
+            echo "backend=$(jq -r .backend "$f")" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No mainnet canisters yet; skipping. Run the first mainnet deploy by hand."
+          fi
+
+  canisters:
+    needs: ids
+    if: needs.ids.outputs.backend != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops@3.7.0
+      - name: Load the CI deployer identity
+        env:
+          PEM: ${{ secrets.ICP_DEPLOYER_PEM }}
+        run: |
+          if [ -z "$PEM" ]; then
+            echo "::error::Repository secret ICP_DEPLOYER_PEM is missing"
+            exit 1
+          fi
+          printf '%s\n' "$PEM" > "$RUNNER_TEMP/deployer.pem"
+          icp identity import ci --from-pem "$RUNNER_TEMP/deployer.pem" --storage plaintext
+          rm "$RUNNER_TEMP/deployer.pem"
+          icp identity default ci
+      - run: icp deploy -e ic
+
+  pages:
+    needs: [ids, canisters]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          VITE_BACKEND_CANISTER_ID: ${{ needs.ids.outputs.backend }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
