@@ -17,6 +17,10 @@
       <div id="cast" class="cast"></div>
 
       <form id="lobby-form" class="card">
+        <div class="modes">
+          <button type="button" class="secondary small on" data-mode="coop">Co-op dungeon</button>
+          <button type="button" class="secondary small" data-mode="pvp">PvP arena</button>
+        </div>
         <label>Hero name <input id="name" maxlength="16" required autocomplete="off" /></label>
         <div class="row">
           <input id="seed" placeholder="seed (optional)" autocomplete="off" />
@@ -45,7 +49,7 @@
             <div id="room-id" class="big"></div>
           </div>
           <div>
-            <div class="label">Floor</div>
+            <div id="depth-label" class="label">Floor</div>
             <div id="depth" class="big"></div>
           </div>
           <div>

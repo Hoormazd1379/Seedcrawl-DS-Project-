@@ -12,8 +12,13 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext("2d");
   const shade = document.createElement("canvas");
   const sctx = shade.getContext("2d");
-  canvas.width = shade.width = VIEW.w * TILE * SCALE;
-  canvas.height = shade.height = VIEW.h * TILE * SCALE;
+  let view = VIEW;
+  resize();
+
+  function resize() {
+    canvas.width = shade.width = view.w * TILE * SCALE;
+    canvas.height = shade.height = view.h * TILE * SCALE;
+  }
 
   let game = null;
   let focus = 0;
@@ -33,6 +38,8 @@ export function createRenderer(canvas) {
     const key = `${next.id}:${next.depth}`;
     if (key !== floorKey) {
       floorKey = key;
+      view = next.mode === "pvp" ? { w: next.width, h: next.height } : VIEW;
+      resize();
       explored = new Set();
       shown.clear();
       dying.clear();
@@ -58,10 +65,11 @@ export function createRenderer(canvas) {
 
   function cameraTarget(p) {
     const clamp = (v, max) => Math.max(0, Math.min(max, v));
-    return { x: clamp(p.x + 0.5 - VIEW.w / 2, game.width - VIEW.w), y: clamp(p.y + 0.5 - VIEW.h / 2, game.height - VIEW.h) };
+    return { x: clamp(p.x + 0.5 - view.w / 2, game.width - view.w), y: clamp(p.y + 0.5 - view.h / 2, game.height - view.h) };
   }
 
   const lit = (x, y) =>
+    game.mode === "pvp" ||
     game.heroes.some((h) => h.hp > 0 && Math.hypot(h.pos.x - x, h.pos.y - y) <= LIGHT);
   const walkable = (x, y) => x >= 0 && y >= 0 && x < game.width && y < game.height && game.tiles[y * game.width + x];
 
@@ -132,16 +140,20 @@ export function createRenderer(canvas) {
     ctx.setTransform(SCALE, 0, 0, SCALE, -px, -py);
     ctx.imageSmoothingEnabled = false;
 
+    const look = sprites.themes[game.mode];
     for (const i of explored) {
       const x = i % w, y = (i / w) | 0;
       if (tiles[i]) {
         const v = (x * 7 + y * 13 + x * y) % 11;
-        draw(sprites.floors[v === 0 ? 3 : v % 3], x, y);
+        draw(look.floors[v === 0 ? 3 : v % 3], x, y);
+      } else if (tiles[i + w]) {
+        draw(game.mode === "pvp" && x % 4 === 1 ? look.banner : look.wallFace, x, y);
       } else {
-        draw(tiles[i + w] ? sprites.wallFace : sprites.wallTop, x, y);
+        draw(look.wallTop, x, y);
       }
     }
-    if (explored.has(game.stairs.y * w + game.stairs.x)) draw(sprites.stairs, game.stairs.x, game.stairs.y);
+    const { stairs } = game;
+    if (stairs && explored.has(stairs.y * w + stairs.x)) draw(sprites.stairs, stairs.x, stairs.y);
 
     const me = game.heroes[focus];
     if (aiming && me.weapon === "bow") drawAimLanes(me.pos, time);
@@ -169,11 +181,10 @@ export function createRenderer(canvas) {
       drawCreature(sprites[m.kind], m.pos, p, p.y + bob(i * 2), time, weapon, HAND.goblin);
     });
 
-    game.heroes.forEach((hero, i) => {
-      const p = ease(`h${i}`, hero.pos, dt);
-      if (hero.hp === 0) return draw(sprites.heroes[i], p.x, p.y, 0.35);
-      drawCreature(sprites.heroes[i], hero.pos, p, p.y + bob(i), time, hero.weapon, HAND.hero);
-    });
+    const heroes = game.heroes.map((hero, i) => ({ hero, i, p: ease(`h${i}`, hero.pos, dt) }));
+    for (const { hero, i, p } of heroes) if (hero.hp === 0) draw(sprites.heroes[i], p.x, p.y, 0.35);
+    for (const { hero, i, p } of heroes)
+      if (hero.hp > 0) drawCreature(sprites.heroes[i], hero.pos, p, p.y + bob(i), time, hero.weapon, HAND.hero);
 
     if (game.status === "playing") {
       const p = shown.get(`h${game.turn}`);
@@ -259,7 +270,18 @@ export function createRenderer(canvas) {
     for (const { e, k } of active(time, "heal", 900, () => true)) label(`+${e.amount}`, "#6be38a", e.at, k);
   }
 
+  function drawArenaLight() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    const g = ctx.createRadialGradient(cx, cy, canvas.height * 0.35, cx, cy, canvas.width * 0.62);
+    g.addColorStop(0, "rgba(10,6,4,0)");
+    g.addColorStop(1, "rgba(10,6,4,0.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
   function drawLight(time, px, py) {
+    if (game.mode === "pvp") return drawArenaLight();
     const { width: w } = game;
     const t = TILE * SCALE;
     sctx.setTransform(1, 0, 0, 1, 0, 0);

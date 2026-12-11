@@ -110,6 +110,9 @@ input:focus { outline: none; border-color: var(--torch); }
 }
 .card label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
 .row { display: flex; gap: 10px; }
+.modes { display: flex; gap: 8px; }
+.modes button { flex: 1; }
+.modes button.on { box-shadow: inset 0 0 0 2px var(--torch); color: var(--torch); }
 .divider {
   display: flex;
   align-items: center;
@@ -162,6 +165,7 @@ input:focus { outline: none; border-color: var(--torch); }
   text-shadow: 0 4px 0 #a3401c;
 }
 .overlay p { margin: 0; color: var(--text); }
+.overlay .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
 .side { display: flex; flex-direction: column; gap: 12px; }
 

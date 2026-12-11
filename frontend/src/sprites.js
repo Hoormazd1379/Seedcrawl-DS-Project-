@@ -262,56 +262,85 @@ function tile(draw) {
   return canvas;
 }
 
-function floor(variant) {
+const DUNGEON = {
+  floor: "#231d2e", seam: "#1a1522", grit: ["#2c2539", "#1d1826"], moss: "#2f4a35",
+  cap: "#40354f", capInner: "#4a3e5e", capFleck: "#56496e",
+  brick: "#3e3352", brickLight: "#4e4266", mortar: "#241d31", ledge: "#16111f",
+};
+const ARENA = {
+  floor: "#5a4631", seam: "#4b3a29", grit: ["#66513a", "#4f3d2b"], moss: "#7a2e2a",
+  cap: "#6e6259", capInner: "#7d7066", capFleck: "#8c7f74",
+  brick: "#4d4440", brickLight: "#5e534d", mortar: "#3a322f", ledge: "#2a2421",
+};
+
+function floor(variant, c) {
   return tile((ctx) => {
     const r = rng(variant + 1);
-    ctx.fillStyle = "#231d2e";
+    ctx.fillStyle = c.floor;
     ctx.fillRect(0, 0, 16, 16);
-    ctx.fillStyle = "#1a1522";
+    ctx.fillStyle = c.seam;
     ctx.fillRect(0, 0, 16, 1);
     ctx.fillRect(0, 0, 1, 16);
     ctx.fillRect(variant % 2 ? 7 : 9, 8, 1, 8);
     ctx.fillRect(0, 8, 16, 1);
     for (let i = 0; i < 10; i++) {
-      ctx.fillStyle = r() < 0.5 ? "#2c2539" : "#1d1826";
+      ctx.fillStyle = c.grit[r() < 0.5 ? 0 : 1];
       ctx.fillRect((r() * 16) | 0, (r() * 16) | 0, 1, 1);
     }
     if (variant === 3) {
-      ctx.fillStyle = "#2f4a35";
+      ctx.fillStyle = c.moss;
       for (let i = 0; i < 14; i++) ctx.fillRect(3 + ((r() * 8) | 0), 2 + ((r() * 6) | 0), 2, 1);
     }
   });
 }
 
-const wallTop = tile((ctx) => {
-  const r = rng(99);
-  ctx.fillStyle = "#40354f";
-  ctx.fillRect(0, 0, 16, 16);
-  ctx.fillStyle = "#4a3e5e";
-  ctx.fillRect(1, 1, 14, 14);
-  for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = r() < 0.5 ? "#56496e" : "#40354f";
-    ctx.fillRect(1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0), 2, 1);
-  }
-});
+function wallTop(c) {
+  return tile((ctx) => {
+    const r = rng(99);
+    ctx.fillStyle = c.cap;
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = c.capInner;
+    ctx.fillRect(1, 1, 14, 14);
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = r() < 0.5 ? c.capFleck : c.cap;
+      ctx.fillRect(1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0), 2, 1);
+    }
+  });
+}
 
-const wallFace = tile((ctx) => {
-  ctx.fillStyle = "#3e3352";
-  ctx.fillRect(0, 0, 16, 16);
-  ctx.fillStyle = "#4e4266";
-  for (let row = 0; row < 4; row++) {
-    const offset = row % 2 ? 4 : 0;
-    for (let x = -offset; x < 16; x += 8) ctx.fillRect(x + 1, row * 4 + 1, 6, 1);
-  }
-  ctx.fillStyle = "#241d31";
-  for (let row = 0; row < 4; row++) {
-    ctx.fillRect(0, row * 4 + 3, 16, 1);
-    const offset = row % 2 ? 4 : 0;
-    for (let x = 7 - offset; x < 16; x += 8) ctx.fillRect(x, row * 4, 1, 3);
-  }
-  ctx.fillStyle = "#16111f";
-  ctx.fillRect(0, 0, 16, 1);
-});
+function wallFace(c, banner = false) {
+  return tile((ctx) => {
+    ctx.fillStyle = c.brick;
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = c.brickLight;
+    for (let row = 0; row < 4; row++) {
+      const offset = row % 2 ? 4 : 0;
+      for (let x = -offset; x < 16; x += 8) ctx.fillRect(x + 1, row * 4 + 1, 6, 1);
+    }
+    ctx.fillStyle = c.mortar;
+    for (let row = 0; row < 4; row++) {
+      ctx.fillRect(0, row * 4 + 3, 16, 1);
+      const offset = row % 2 ? 4 : 0;
+      for (let x = 7 - offset; x < 16; x += 8) ctx.fillRect(x, row * 4, 1, 3);
+    }
+    ctx.fillStyle = c.ledge;
+    ctx.fillRect(0, 0, 16, 1);
+    if (banner) {
+      ctx.fillStyle = "#d9a441";
+      ctx.fillRect(4, 1, 8, 1);
+      ctx.fillStyle = "#9c2f2f";
+      ctx.fillRect(5, 2, 6, 10);
+      ctx.fillRect(5, 12, 2, 2);
+      ctx.fillRect(9, 12, 2, 2);
+      ctx.fillStyle = "#d9a441";
+      ctx.fillRect(7, 5, 2, 3);
+    }
+  });
+}
+
+function theme(c) {
+  return { floors: [0, 1, 2, 3].map((v) => floor(v, c)), wallTop: wallTop(c), wallFace: wallFace(c), banner: wallFace(c, true) };
+}
 
 const stairs = tile((ctx) => {
   ctx.fillStyle = "#07050b";
@@ -341,9 +370,7 @@ export const sprites = {
   gold: paint(COIN, { y: "#ffd23f", Y: "#fff3a8", o: "#d08a1c" }),
   shield: paint(SHIELD, { B: "#3f7ad9", b: "#2a55a3", y: "#ffd23f" }),
   rune: paint(RUNE, { d: "#3a3150", o: "#ff7a3d", O: "#ffb34d", y: "#fff0a0" }),
-  floors: [0, 1, 2, 3].map(floor),
-  wallTop,
-  wallFace,
+  themes: { coop: theme(DUNGEON), pvp: theme(ARENA) },
   stairs,
 };
 

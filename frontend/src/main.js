@@ -10,6 +10,7 @@ let game = null;
 let busy = false;
 let pollTimer = null;
 let aiming = false;
+let mode = "coop";
 
 const ERRORS = {
   notYourTurn: "Not your turn yet.",
@@ -20,6 +21,8 @@ const ERRORS = {
   alreadyJoined: "You're already in this party.",
   badName: "Pick a name (1-16 characters).",
   noBow: "You need a bow to shoot. Find one in the dungeon!",
+  needOpponent: "The arena needs at least 2 fighters. Add a bot!",
+  arenaOnly: "Bots can only join the PvP arena.",
   notHost: "Only the host can close the room while the game is on.",
 };
 const message = (err) => ERRORS[err.message] ?? err.message;
@@ -60,7 +63,14 @@ async function enter(action) {
   }
 }
 
-$("create").onclick = () => enter((name) => api.create(name, parseSeed($("seed").value)));
+function pickMode(next) {
+  mode = next;
+  for (const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.dataset.mode === mode);
+  $("create").textContent = mode === "pvp" ? "Open arena" : "Forge dungeon";
+}
+for (const b of document.querySelectorAll(".modes button")) b.onclick = () => pickMode(b.dataset.mode);
+
+$("create").onclick = () => enter((name) => api.create(name, parseSeed($("seed").value), mode));
 $("join").onclick = () => enter((name) => api.join($("room").value, name));
 
 if (location.hash.length > 1) {
@@ -99,7 +109,9 @@ function show(next) {
   renderer.setGame(game, Math.max(0, game.heroes.findIndex((h) => h.owner === me)));
 
   $("room-id").textContent = `#${game.id}`;
-  $("depth").textContent = `${game.depth}/${FLOORS}`;
+  const arena = game.mode === "pvp";
+  $("depth-label").textContent = arena ? "Mode" : "Floor";
+  $("depth").textContent = arena ? "Arena" : `${game.depth}/${FLOORS}`;
   $("seed-view").textContent = "0x" + game.seed.toString(16).padStart(8, "0");
   const closable = canClose(game);
   $("room-exit").textContent = closable ? "Close room" : "Leave room";
@@ -115,6 +127,7 @@ function show(next) {
       who.className = "who";
       who.textContent = h.name;
       if (h.owner === me) who.insertAdjacentHTML("beforeend", ` <span class="you">(you)</span>`);
+      if (h.bot) who.insertAdjacentHTML("beforeend", ` <span class="you">(bot)</span>`);
       const hp = document.createElement("div");
       hp.className = "hp";
       for (let k = 0; k < 10; k++) hp.insertAdjacentHTML("beforeend", `<i class="${k < h.hp ? "" : "empty"}"></i>`);
@@ -147,26 +160,53 @@ function show(next) {
   const overlay = $("overlay");
   overlay.classList.toggle("hidden", game.status === "playing");
 
+  const seed = `seed 0x${game.seed.toString(16)}`;
   if (game.status === "lobby") {
-    status.textContent = `Waiting for heroes (${game.heroes.length}/4)`;
-    overlay.innerHTML = `<h2>The gate is open</h2><p>Share room <b>#${game.id}</b> so friends can join, then descend together.</p>`;
-    const start = document.createElement("button");
-    start.textContent = "Descend";
-    start.onclick = () => send(() => api.start(game.id));
-    overlay.append(start);
+    const count = `${game.heroes.length}/4`;
+    status.textContent = arena ? `Waiting for fighters (${count})` : `Waiting for heroes (${count})`;
+    const begin = () => send(() => api.start(game.id));
+    const isHost = game.heroes[0].owner === me;
+    const actions = [[arena ? "Fight!" : "Descend", begin]];
+    if (arena && isHost && game.heroes.length < 4) actions.push(["Add bot", () => send(() => api.addBot(game.id))]);
+    if (arena) setOverlay("The arena awaits", `Share room #${game.id}, or add bots. 2–4 fighters, last one standing wins.`, actions);
+    else setOverlay("The gate is open", `Share room #${game.id} so friends can join, then descend together.`, actions);
   } else if (game.status === "playing") {
     const moves = `${game.actionsLeft} move${game.actionsLeft === 1 ? "" : "s"} left`;
     status.textContent = mine ? `Your turn! ${moves}` : `${game.heroes[game.turn].name}'s turn (${moves})`;
   } else {
-    const won = game.status === "won";
-    const gold = game.heroes.reduce((sum, h) => sum + h.gold, 0);
-    status.textContent = won ? "Victory!" : "Defeat";
-    overlay.innerHTML = `<h2>${won ? "You escaped!" : "The party has fallen"}</h2><p>Floor ${game.depth} · ${gold} gold collected · seed 0x${game.seed.toString(16)}</p>`;
-    const done = document.createElement("button");
-    done.textContent = "Close room";
-    done.onclick = closeRoom;
-    overlay.append(done);
+    if (arena) {
+      const winner = game.status === "won" ? game.heroes.find((h) => h.hp > 0) : null;
+      const champion = winner && !winner.bot && winner.owner === me;
+      status.textContent = !winner ? "Draw" : champion ? "Victory!" : "Defeat";
+      const title = !winner ? "It's a draw" : champion ? "You are the champion!" : `${winner.name} wins the arena`;
+      setOverlay(title, `${game.heroes.length} fighters · ${seed}`, [["Close room", closeRoom]]);
+    } else {
+      const won = game.status === "won";
+      const gold = game.heroes.reduce((sum, h) => sum + h.gold, 0);
+      status.textContent = won ? "Victory!" : "Defeat";
+      setOverlay(won ? "You escaped!" : "The party has fallen", `Floor ${game.depth} · ${gold} gold collected · ${seed}`, [["Close room", closeRoom]]);
+    }
   }
+}
+
+function setOverlay(title, text, actions) {
+  const overlay = $("overlay");
+  const key = [title, text, ...actions.map(([label]) => label)].join("\n");
+  if (overlay.dataset.key === key) return;
+  overlay.dataset.key = key;
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const line = document.createElement("p");
+  line.textContent = text;
+  const buttons = document.createElement("div");
+  buttons.className = "actions";
+  for (const [label, onClick] of actions) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = onClick;
+    buttons.append(button);
+  }
+  overlay.replaceChildren(heading, line, buttons);
 }
 
 const isMyTurn = () => game?.status === "playing" && game.heroes[game.turn].owner === me;

@@ -39,6 +39,11 @@ type Monster =
    kind: MonsterKind;
    pos: Pos;
  };
+type Mode = 
+ variant {
+   coop;
+   pvp;
+ };
 type ItemKind = 
  variant {
    gold;
@@ -55,6 +60,7 @@ type Item =
 type Hero = 
  record {
    armor: nat;
+   bot: bool;
    gold: nat;
    hp: nat;
    name: text;
@@ -72,10 +78,11 @@ type Game =
    id: nat;
    items: vec Item;
    log: vec text;
+   mode: Mode;
    monsters: vec Monster;
    moves: nat;
    seed: nat32;
-   stairs: Pos;
+   stairs: opt Pos;
    status: Status;
    tiles: vec nat8;
    turn: nat;
@@ -106,9 +113,11 @@ type Error =
  variant {
    alreadyJoined;
    anonymous;
+   arenaOnly;
    badName;
    blocked;
    full;
+   needOpponent;
    noBow;
    notFound;
    notHost;
@@ -132,11 +141,9 @@ type Action =
  };
 service : {
   act: (id: nat, action: Action) -> (Reply);
-  /// Close a room for good. It disappears for everyone; their next poll finds nothing.
+  addBot: (id: nat) -> (Reply);
   closeGame: (id: nat) -> (Result);
-  /// Open a new dungeon. Without a seed, the IC's threshold randomness picks one,
-  /// so nobody (not even the host) can choose a favourable map.
-  createGame: (name: text, seed: opt nat32) -> (Reply);
+  createGame: (name: text, seed: opt nat32, mode: Mode) -> (Reply);
   getGame: (id: nat) -> (opt Game) query;
   joinGame: (id: nat, name: text) -> (Reply);
   startGame: (id: nat) -> (Reply);

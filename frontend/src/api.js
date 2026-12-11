@@ -41,13 +41,14 @@ function effect({ __kind__: type, ...rest }) {
 function view(g) {
   return {
     id: Number(g.id),
+    mode: g.mode,
     seed: g.seed,
     depth: Number(g.depth),
     status: g.status,
     width: Number(g.width),
     height: Number(g.height),
     tiles: g.tiles,
-    stairs: pos(g.stairs),
+    stairs: g.stairs ? pos(g.stairs) : null,
     turn: Number(g.turn),
     actionsLeft: Number(g.actionsLeft),
     moves: Number(g.moves),
@@ -73,9 +74,10 @@ async function call(promise) {
 }
 
 export const api = {
-  create: (name, seed) => call(backend.createGame(name, seed)),
+  create: (name, seed, mode) => call(backend.createGame(name, seed, mode)),
   join: (id, name) => call(backend.joinGame(BigInt(id), name)),
   start: (id) => call(backend.startGame(BigInt(id))),
+  addBot: (id) => call(backend.addBot(BigInt(id))),
   move: (id, dir) => call(backend.act(BigInt(id), { __kind__: "move", move: dir })),
   shoot: (id, dir) => call(backend.act(BigInt(id), { __kind__: "shoot", shoot: dir })),
   endTurn: (id) => call(backend.act(BigInt(id), { __kind__: "endTurn", endTurn: null })),

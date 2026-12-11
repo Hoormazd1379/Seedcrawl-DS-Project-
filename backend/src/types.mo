@@ -1,6 +1,8 @@
 module {
   public type Pos = { x : Nat; y : Nat };
 
+  public type Mode = { #coop; #pvp };
+
   public type Dir = { #up; #down; #left; #right };
   public type Action = { #move : Dir; #shoot : Dir; #endTurn };
 
@@ -14,6 +16,7 @@ module {
     armor : Nat;
     weapon : Weapon;
     gold : Nat;
+    bot : Bool;
   };
 
   public type MonsterKind = { #slime; #skeleton; #goblin };
@@ -33,7 +36,7 @@ module {
   public type Level = {
     tiles : [Nat8];
     starts : [Pos];
-    stairs : Pos;
+    stairs : ?Pos;
     monsters : [Monster];
     items : [Item];
   };
@@ -42,13 +45,14 @@ module {
 
   public type Game = {
     id : Nat;
+    mode : Mode;
     seed : Nat32;
     depth : Nat;
     status : Status;
     width : Nat;
     height : Nat;
     tiles : [Nat8];
-    stairs : Pos;
+    stairs : ?Pos;
     heroes : [Hero];
     monsters : [Monster];
     items : [Item];
@@ -72,5 +76,7 @@ module {
     #blocked;
     #noBow;
     #notHost;
+    #needOpponent;
+    #arenaOnly;
   };
 };

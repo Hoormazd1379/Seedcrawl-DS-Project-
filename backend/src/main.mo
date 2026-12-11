@@ -14,7 +14,7 @@ actor {
 
   type Reply = Result.Result<Types.Game, Types.Error>;
 
-  public shared ({ caller }) func createGame(name : Text, seed : ?Nat32) : async Reply {
+  public shared ({ caller }) func createGame(name : Text, seed : ?Nat32, mode : Types.Mode) : async Reply {
     if (caller.isAnonymous()) return #err(#anonymous);
     if (not validName(name)) return #err(#badName);
     let s = switch (seed) {
@@ -24,7 +24,7 @@ actor {
         bytes[0].toNat32() << 24 | bytes[1].toNat32() << 16 | bytes[2].toNat32() << 8 | bytes[3].toNat32();
       };
     };
-    let game = Rules.newGame(nextId, s, caller, name);
+    let game = Rules.newGame(nextId, mode, s, caller, name);
     games.add(nextId, game);
     nextId += 1;
     #ok(game);
@@ -36,15 +36,23 @@ actor {
     update(id, func g = Rules.join(g, caller, name));
   };
 
+  public shared ({ caller }) func addBot(id : Nat) : async Reply {
+    if (caller.isAnonymous()) return #err(#anonymous);
+    update(id, func g = Rules.addBot(g, caller));
+  };
+
   public shared ({ caller }) func startGame(id : Nat) : async Reply {
+    if (caller.isAnonymous()) return #err(#anonymous);
     update(id, func g = Rules.start(g, caller));
   };
 
   public shared ({ caller }) func act(id : Nat, action : Types.Action) : async Reply {
+    if (caller.isAnonymous()) return #err(#anonymous);
     update(id, func g = Rules.act(g, caller, action));
   };
 
   public shared ({ caller }) func closeGame(id : Nat) : async Result.Result<(), Types.Error> {
+    if (caller.isAnonymous()) return #err(#anonymous);
     let game = games.get(id) ?? return #err(#notFound);
     if (not Rules.canClose(game, caller)) return #err(#notHost);
     games.remove(id);
